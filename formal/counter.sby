@@ -1,0 +1,19 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 10
+cover: mode cover
+cover: depth 20
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal bedrock_counter.sv
+prep -top bedrock_counter
+
+[files]
+../rtl/bedrock_counter.sv

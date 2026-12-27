@@ -1,0 +1,15 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          version: '2026-12-16'     # keep in step with OSS_CAD_DATE in Dockerfile
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          python3 -m venv .venv && . .venv/bin/activate
+          pip install -r requirements.txt
+          make lint sim formal
