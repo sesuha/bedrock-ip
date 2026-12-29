@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 15
+
+[engines]
+smtbmc z3
+
+[script]
+read -define PROVE_SKID_BUFFER
+read -formal bedrock_skid_buffer.sv
+chparam -set WIDTH 4 bedrock_skid_buffer
+prep -top bedrock_skid_buffer
+
+[files]
+../rtl/bedrock_skid_buffer.sv

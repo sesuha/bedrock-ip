@@ -26,12 +26,11 @@ def write(path, text):
     print(f"wrote {path.relative_to(ROOT)}")
 
 
-def update_readme(name, text):
+def update_section(path, name, text):
     """Replace what is between <!-- name:begin --> and <!-- name:end -->."""
-    path = ROOT / "README.md"
     old = path.read_text(encoding="utf-8")
     pattern = rf"(<!-- {name}:begin -->\n).*?(<!-- {name}:end -->)"
     new, count = re.subn(pattern, lambda m: m[1] + text + m[2], old, flags=re.S)
     if count != 1:
-        raise SystemExit(f"README.md needs exactly one {name}:begin/{name}:end pair")
+        raise SystemExit(f"{path.name} needs exactly one {name}:begin/{name}:end pair")
     write(path, new)

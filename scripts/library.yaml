@@ -2,7 +2,9 @@
 #
 #   module   RTL module name
 #   params   parameters used for the synthesis numbers
+#   show     how to print a parameter in the results table, if not as it is
 #   clocks   clock -> ports in that domain (only for dual-clock blocks)
+#   registered  true if no input may reach an output without a flip-flop
 #   tests    tb/test_<name>.py files
 #   formal   formal/<name>.sby files
 #   bugs     macro -> what it breaks. `BUG_<macro>` must appear in the RTL
@@ -17,3 +19,103 @@ sync_fifo:
     FIFO_FULL_LATE: Full flag one entry late
     FIFO_VALID_STUCK: "`m_valid` stuck at 1"
     FIFO_LOST_POP: Simultaneous push and pop loses the pop
+
+skid_buffer:
+  module: bedrock_skid_buffer
+  params: {WIDTH: 8}
+  registered: true
+  tests: [skid_buffer]
+  formal: [skid_buffer]
+  bugs:
+    SKID_DROP: Late item never goes to the spare (item lost)
+    SKID_REPEAT: Spare never marked empty again (item repeats)
+
+rr_arbiter:
+  module: bedrock_rr_arbiter
+  params: {N: 4}
+  tests: [rr_arbiter]
+  formal: [rr_arbiter]
+  bugs:
+    ARB_FIXED_PRIORITY: Mask never updates (starvation)
+    ARB_IGNORES_ACK: Priority moves on without `ack`
+
+lfsr:
+  module: bedrock_lfsr
+  params: {WIDTH: 16, TAPS: "16'hD008"}
+  tests: [lfsr]
+  formal: [lfsr]
+  bugs:
+    LFSR_WRONG_TAP: One tap too many
+
+crc_serial:
+  module: bedrock_crc_serial
+  show: {WIDTH: 32 (CRC-32)}
+  params: {WIDTH: 32}
+  tests: [crc]
+  formal: [crc32, crc16]
+
+crc:
+  module: bedrock_crc
+  show: {WIDTH: 32 (CRC-32)}
+  params: {WIDTH: 32}
+  tests: [crc]
+  formal: [crc32, crc16]
+  bugs:
+    CRC_BIT_ORDER: Bits of each byte taken in the wrong order
+
+sync_2ff:
+  module: bedrock_sync_2ff
+  params: {WIDTH: 1}
+  tests: []
+  formal: [sync_2ff]
+
+bin2gray:
+  module: bedrock_bin2gray
+  params: {WIDTH: 5}
+  tests: []
+  formal: [gray]
+
+gray2bin:
+  module: bedrock_gray2bin
+  params: {WIDTH: 5}
+  tests: []
+  formal: [gray]
+
+pulse_sync:
+  module: bedrock_pulse_sync
+  clocks: {src_clk: [src_rst_n, src_pulse], dst_clk: [dst_rst_n, dst_pulse]}
+  tests: [pulse_sync]
+  formal: [pulse_sync]
+  bugs:
+    PULSE_ONE_EDGE: Only rising edges of the toggle count (every second pulse lost)
+
+handshake_sync:
+  module: bedrock_handshake_sync
+  params: {WIDTH: 8}
+  clocks:
+    src_clk: [src_rst_n, s_valid, s_ready, s_data]
+    dst_clk: [dst_rst_n, m_valid, m_ready, m_data]
+  tests: [handshake_sync]
+  formal: [handshake_sync]
+  bugs:
+    HANDSHAKE_NO_WAIT: Sender doesn't wait for the acknowledge
+
+async_fifo:
+  module: bedrock_async_fifo
+  params: {WIDTH: 8, DEPTH: 16}
+  clocks:
+    wclk: [wrst_n, s_valid, s_ready, s_data, w_level]
+    rclk: [rrst_n, m_valid, m_ready, m_data, r_level]
+  tests: [async_fifo]
+  formal: [async_fifo]
+  bugs:
+    AFIFO_FULL_ONE_BIT: Full compare inverts only the top bit
+    AFIFO_BINARY: Binary pointers cross instead of Gray
+    AFIFO_GRAY_UNREGISTERED: Gray pointer crosses without its own register
+  escapes:
+    AFIFO_GRAY_UNREGISTERED: >-
+      The pointer has the right value in every simulated cycle, so neither
+      simulation nor formal can tell the difference. In hardware the XOR gates
+      can glitch while they settle, and the other clock can sample the glitch. A
+      structural CDC check catches it, by tracing each synchronizer's input back
+      and insisting on a flip-flop with no logic in between.

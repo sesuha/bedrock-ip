@@ -4,21 +4,12 @@ import cocotb
 from cocotb.triggers import FallingEdge, ReadOnly
 
 from common.build import record_checks, run
-from common.stream import Scoreboard, ValidReadySink, ValidReadySource, reset, start_clock
+from common.stream import reset, send_and_check, start_clock
 from common.wave import Wave
 
 WIDTH, DEPTH = 8, 16
 TRANSFERS = 10_000
 
-
-async def start(dut, stall_in, stall_out):
-    start_clock(dut.clk)
-    source = ValidReadySource(dut.clk, dut.s_valid, dut.s_ready, dut.s_data, stall_in)
-    sink = ValidReadySink(dut.clk, dut.m_valid, dut.m_ready, dut.m_data, stall_out)
-    await reset(dut.clk, dut.rst_n)
-    cocotb.start_soon(source.run())
-    cocotb.start_soon(sink.run())
-    return source, sink
 
 
 @cocotb.test()
@@ -26,10 +17,7 @@ async def start(dut, stall_in, stall_out):
 async def random_traffic(dut, stall_in, stall_out):
     """Every item comes out once, in order, at any mix of stall rates."""
     items = [random.getrandbits(WIDTH) for _ in range(TRANSFERS)]
-    source, sink = await start(dut, stall_in, stall_out)
-    source.send(items)
-    board = Scoreboard(items)
-    gaps = await board.drain(dut.clk, sink, TRANSFERS * 15)
+    board, gaps = await send_and_check(dut, items, stall_in, stall_out)
     if stall_in == stall_out == 0.0:
         assert gaps <= 2, f"{gaps} idle cycles at full rate"
     record_checks("sync_fifo", f"{stall_in}_{stall_out}", board.checked)

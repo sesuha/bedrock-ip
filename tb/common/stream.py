@@ -8,6 +8,7 @@ everything combinational has settled, so there is no race with the clock.
 import random
 from collections import deque
 
+import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
@@ -118,3 +119,45 @@ class Scoreboard:
             await FallingEdge(clk)
         self.check(sink.received)
         return gaps
+
+
+async def cross_and_check(dut, items, src, dst, stall_in=0.0, stall_out=0.0):
+    """Push items from one clock domain to another.
+
+    src and dst are (clock name, reset name, period in ns).
+    """
+    items = list(items)
+    (sclk, srst, sns), (dclk, drst, dns) = src, dst
+    sclk, srst, dclk, drst = (getattr(dut, name) for name in (sclk, srst, dclk, drst))
+    start_clock(sclk, sns)
+    start_clock(dclk, dns)
+    source = ValidReadySource(sclk, dut.s_valid, dut.s_ready, dut.s_data, stall_in)
+    sink = ValidReadySink(dclk, dut.m_valid, dut.m_ready, dut.m_data, stall_out)
+    other = cocotb.start_soon(reset(dclk, drst))
+    await reset(sclk, srst)
+    await other
+    source.send(items)
+    cocotb.start_soon(source.run())
+    cocotb.start_soon(sink.run())
+    board = Scoreboard(items)
+    slowest = max(1.0, sns / dns)
+    await board.drain(dclk, sink, int(1000 + len(items) * 30 * slowest))
+    return board
+
+
+async def send_and_check(dut, items, stall_in=0.0, stall_out=0.0):
+    """Push items through a single-clock block with s_* and m_* streams.
+
+    Returns the scoreboard and the number of cycles the sink went hungry.
+    """
+    items = list(items)
+    start_clock(dut.clk)
+    source = ValidReadySource(dut.clk, dut.s_valid, dut.s_ready, dut.s_data, stall_in)
+    sink = ValidReadySink(dut.clk, dut.m_valid, dut.m_ready, dut.m_data, stall_out)
+    await reset(dut.clk, dut.rst_n)
+    source.send(items)
+    cocotb.start_soon(source.run())
+    cocotb.start_soon(sink.run())
+    board = Scoreboard(items)
+    gaps = await board.drain(dut.clk, sink, 1000 + len(items) * 15)
+    return board, gaps

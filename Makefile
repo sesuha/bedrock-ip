@@ -26,13 +26,16 @@ LIB_COMMIT := b5dceb3c08fd30c9a1c5c0587bc6a57e0392080a
 LIB_SHA256 := ec0e1067a35c8bf20b11e58d1e8ac53326067e4dac84a125cc1b917a3518d0d9
 LIB_URL    := https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/$(LIB_COMMIT)/flow/platforms/sky130hd/lib/$(notdir $(LIB))
 
-.PHONY: all lint sim formal fpga bugs results tables clean \
+.PHONY: all lint lint-paths sim formal fpga bugs results tables clean \
         $(LINT_JOBS) $(SIM_JOBS) $(FORMAL_JOBS) $(FPGA_JOBS)
 all: lint sim formal
 
-lint: $(LINT_JOBS)
+lint: $(LINT_JOBS) lint-paths
 $(LINT_JOBS): lint-%:
 	verilator --lint-only --quiet -Wall -sv -y rtl $(wildcard rtl/$*.sv fpga/$*.sv)
+
+lint-paths:
+	python3 scripts/comb_paths.py
 
 sim: $(SIM_JOBS)
 $(SIM_JOBS): sim-%:

@@ -17,7 +17,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from common import JOBS, ROOT, library, markdown_table, update_readme, write
+from common import JOBS, ROOT, library, markdown_table, update_section, write
 
 
 def run_sim(test, bug, work):
@@ -74,7 +74,7 @@ def main():
         entry = lib[block]
         rtl = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "rtl").glob("*.sv"))
         for bug in entry.get("bugs", {}):
-            if f"ifdef BUG_{bug}\n" not in rtl:
+            if not re.search(rf"`(ifdef|ifndef|elsif) BUG_{bug}\n", rtl):
                 raise SystemExit(f"BUG_{bug} is listed for {block} but isn't in the RTL")
         for bug in [None, *entry.get("bugs", {})]:
             jobs += [("sim", t, bug) for t in entry["tests"]]
@@ -128,7 +128,7 @@ the bug in place.
 ## Bugs that got past everything
 
 {escaped}""")
-    update_readme("bugs", summary + "\n" + table)
+    update_section(ROOT / "README.md", "bugs", summary + "\n" + table)
 
 
 if __name__ == "__main__":
