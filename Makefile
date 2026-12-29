@@ -76,6 +76,8 @@ tables:
 	$(MAKE) bugs
 bugs: $(FAXIL)
 	python3 scripts/mutate.py
+# Tests use a new random seed on every run, except here, so the counts repeat.
+results: export COCOTB_RANDOM_SEED := 1
 results: sim formal $(LIB)
 	python3 scripts/synth_table.py
 experiment:

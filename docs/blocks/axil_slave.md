@@ -70,7 +70,7 @@ led_value | 1  | 1  | 1  | 1  | 1  | 15 | 15 | 15 | 15 |
 
 - The n-th write uses the n-th address with the n-th data and strobes, whichever arrived first. The same goes for reads.
 - Every response has a cause, comes in order, carries what the register core said, and holds still while stalled.
-- No input reaches an output through logic alone (`make lint-paths` checks this on the netlist).
+- No AXI input reaches an AXI output through logic alone. `make lint-paths` checks this on the netlist of `bedrock_axil_demo`, which is this block with its registers attached.
 - It also satisfies ZipCPU's independent [AXI4-Lite properties](https://github.com/ZipCPU/wb2axip) (bounded), which the Makefile downloads.
 
 Where:

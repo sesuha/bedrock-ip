@@ -42,10 +42,11 @@ module bedrock_demo_regs (
 
 ## Proven
 
+- One register of each kind is checked: SCRATCH (`rw`), STATUS (`ro`) and the `done` bit of IRQ (`w1c`).
 - `rw`: any byte of the register follows the last write to it.
 - `ro`: software reads what hardware drives in that cycle.
 - `w1c`: an event is never lost, a clear works, and nothing else changes the bit.
-- A write changes only the register it names, and the error outputs are right for every address.
+- LED changes only when a write names it, and the error outputs are right for every address.
 
 Where:
 

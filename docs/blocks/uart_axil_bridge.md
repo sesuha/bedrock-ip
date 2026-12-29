@@ -57,7 +57,7 @@ module bedrock_uart_axil_bridge #(
 
 - What goes on the bus is exactly what the host sent.
 - Requests hold still until they are accepted.
-- It never stays inside a half-received command for longer than the timeout.
+- It never waits longer than the timeout for the next byte of a command.
 
 Where:
 

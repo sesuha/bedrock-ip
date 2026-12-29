@@ -13,7 +13,7 @@ against bugs planted in them on purpose.
 |---|---|---|---|---|---|---|---|---|
 | [`bedrock_sync_fifo`](docs/blocks/sync_fifo.md) | WIDTH=8, DEPTH=16 | 28 | 14 | 2 | 270 | 5,503 | 90,000 | unbounded |
 | [`bedrock_skid_buffer`](docs/blocks/skid_buffer.md) | WIDTH=8 | 13 | 18 |  | 531 | 559 | 90,000 | unbounded |
-| [`bedrock_rr_arbiter`](docs/blocks/rr_arbiter.md) | N=4 | 21 | 4 |  | 169 | 251 | 13,628 | unbounded |
+| [`bedrock_rr_arbiter`](docs/blocks/rr_arbiter.md) | N=4 | 21 | 4 |  | 169 | 251 | 13,555 | unbounded |
 | [`bedrock_lfsr`](docs/blocks/lfsr.md) | WIDTH=16, TAPS=16'hD008 | 2 | 16 |  | 694 | 553 | 65,790 | unbounded |
 | [`bedrock_crc_serial`](docs/blocks/crc_serial.md) | WIDTH=32 (CRC-32) | 47 | 32 |  | 573 | 1,504 | 1,200 | unbounded |
 | [`bedrock_crc`](docs/blocks/crc.md) | WIDTH=32 (CRC-32) | 82 | 32 |  | 386 | 1,789 | 1,200 | unbounded |
@@ -25,7 +25,7 @@ against bugs planted in them on purpose.
 | [`bedrock_async_fifo`](docs/blocks/async_fifo.md) | WIDTH=8, DEPTH=16 | 50 | 38 | 2 | 141 / 151 | 6,510 | 54,000 | unbounded |
 | [`bedrock_uart_tx`](docs/blocks/uart_tx.md) | CLKS_PER_BIT=234 | 38 | 21 |  | 305 | 875 | 288 | unbounded + BMC to 95 |
 | [`bedrock_uart_rx`](docs/blocks/uart_rx.md) | CLKS_PER_BIT=234 | 44 | 28 |  | 260 | 1,050 | 1,536 | unbounded + BMC to 95 |
-| [`bedrock_spi_master`](docs/blocks/spi_master.md) | CLKS_PER_HALF=4 | 52 | 31 |  | 347 | 1,328 | 2,196 | BMC to 60 |
+| [`bedrock_spi_master`](docs/blocks/spi_master.md) | CLKS_PER_HALF=4 | 52 | 31 |  | 347 | 1,328 | 2,133 | BMC to 60 |
 | [`bedrock_demo_regs`](docs/blocks/demo_regs.md) | none | 105 | 43 |  | 272 | 1,838 | 11,100 | unbounded |
 | [`bedrock_apb_slave`](docs/blocks/apb_slave.md) | ADDR_W=8 | 4 | 33 |  | 499 | 1,011 | 5,000 | unbounded |
 | [`bedrock_axil_slave`](docs/blocks/axil_slave.md) | ADDR_W=8 | 66 | 138 |  | 323 | 4,254 | 6,100 | unbounded + BMC to 25 |
