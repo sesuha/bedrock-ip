@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 5
+cover: mode cover
+cover: depth 15
+
+[engines]
+smtbmc z3
+
+[script]
+read -define PROVE_RR_ARBITER
+read -formal bedrock_rr_arbiter.sv
+chparam -set N 4 bedrock_rr_arbiter
+prep -top bedrock_rr_arbiter
+
+[files]
+../rtl/bedrock_rr_arbiter.sv
