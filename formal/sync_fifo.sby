@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 20
+
+[engines]
+smtbmc z3
+
+[script]
+read -define PROVE_SYNC_FIFO
+read -formal bedrock_sync_fifo.sv
+chparam -set WIDTH 4 -set DEPTH 4 bedrock_sync_fifo
+prep -top bedrock_sync_fifo
+
+[files]
+../rtl/bedrock_sync_fifo.sv

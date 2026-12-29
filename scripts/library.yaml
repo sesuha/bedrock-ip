@@ -1,0 +1,19 @@
+# One entry per block, read by mutate.py and synth_table.py.
+#
+#   module   RTL module name
+#   params   parameters used for the synthesis numbers
+#   clocks   clock -> ports in that domain (only for dual-clock blocks)
+#   tests    tb/test_<name>.py files
+#   formal   formal/<name>.sby files
+#   bugs     macro -> what it breaks. `BUG_<macro>` must appear in the RTL
+#   escapes  for bugs nothing here catches: what would
+
+sync_fifo:
+  module: bedrock_sync_fifo
+  params: {WIDTH: 8, DEPTH: 16}
+  tests: [sync_fifo]
+  formal: [sync_fifo]
+  bugs:
+    FIFO_FULL_LATE: Full flag one entry late
+    FIFO_VALID_STUCK: "`m_valid` stuck at 1"
+    FIFO_LOST_POP: Simultaneous push and pop loses the pop

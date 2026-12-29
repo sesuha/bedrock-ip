@@ -1,16 +1,23 @@
-# Every rtl/bedrock_*.sv is linted, every tb/test_*.py is simulated and every
-# formal/*.sby is proven, so a new block joins `make` and CI by adding its files.
-# Run one piece with e.g. `make lint-bedrock_counter` or `make formal-counter`.
+# Every rtl/bedrock_*.sv is linted, every tb/test_*.py is simulated, every
+# formal/*.sby is proven and every fpga/*_top.sv is built, so a new block joins
+# `make` and CI by adding its files. Run one piece with, for example,
+# `make lint-bedrock_sync_fifo`, `make sim-sync_fifo` or `make formal-sync_fifo`.
 
 SHELL := /bin/bash
 
+# Independent jobs run side by side. Use `make JOBS=1` to run them in order.
+JOBS ?= $(shell n=$$(nproc); echo $$((n < 8 ? n : 8)))
+MAKEFLAGS += -j$(JOBS) --output-sync=target --no-print-directory
+
 RTL   := $(sort $(wildcard rtl/bedrock_*.sv))
 TOPS  := $(sort $(wildcard fpga/*_top.sv))
+TESTS := $(sort $(wildcard tb/test_*.py))
 SBY   := $(sort $(wildcard formal/*.sby))
 
-LINT_RTL    := $(RTL:rtl/%.sv=lint-%)
-LINT_TOPS   := $(TOPS:fpga/%.sv=lint-%)
+LINT_JOBS   := $(RTL:rtl/%.sv=lint-%) $(TOPS:fpga/%.sv=lint-%)
+SIM_JOBS    := $(TESTS:tb/test_%.py=sim-%)
 FORMAL_JOBS := $(SBY:formal/%.sby=formal-%)
+FPGA_JOBS   := $(TOPS:fpga/%_top.sv=fpga-%)
 
 # sky130 cell library, fetched on demand from a pinned OpenROAD-flow-scripts
 # commit. It lives outside build/ so that `make clean` doesn't delete it.
@@ -19,42 +26,46 @@ LIB_COMMIT := b5dceb3c08fd30c9a1c5c0587bc6a57e0392080a
 LIB_SHA256 := ec0e1067a35c8bf20b11e58d1e8ac53326067e4dac84a125cc1b917a3518d0d9
 LIB_URL    := https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/$(LIB_COMMIT)/flow/platforms/sky130hd/lib/$(notdir $(LIB))
 
-.PHONY: all lint sim formal fpga sky130 load clean $(LINT_RTL) $(LINT_TOPS) $(FORMAL_JOBS)
+.PHONY: all lint sim formal fpga bugs results tables clean \
+        $(LINT_JOBS) $(SIM_JOBS) $(FORMAL_JOBS) $(FPGA_JOBS)
 all: lint sim formal
 
-lint: $(LINT_RTL) $(LINT_TOPS)
+lint: $(LINT_JOBS)
+$(LINT_JOBS): lint-%:
+	verilator --lint-only --quiet -Wall -sv -y rtl $(wildcard rtl/$*.sv fpga/$*.sv)
 
-$(LINT_RTL): lint-%:
-	verilator --lint-only -Wall -sv -y rtl rtl/$*.sv
-
-$(LINT_TOPS): lint-%:
-	verilator --lint-only -Wall -sv -y rtl fpga/$*.sv
-
-sim:
-	pytest -q tb
+sim: $(SIM_JOBS)
+$(SIM_JOBS): sim-%:
+	MAKEFLAGS= pytest -q -p no:cacheprovider tb/test_$*.py
 
 formal: $(FORMAL_JOBS)
-
 $(FORMAL_JOBS): formal-%:
 	cd formal && sby -f $*.sby
 
-fpga:
+# Bitstreams for the Tang Nano 20K: build/<name>.fs
+fpga: $(FPGA_JOBS)
+$(FPGA_JOBS): fpga-%:
 	mkdir -p build
-	yosys -q -p "read_verilog -sv rtl/bedrock_counter.sv fpga/blinky_top.sv; synth_gowin -top blinky_top -family gw2a -json build/blinky.json"
-	nextpnr-himbaechel --json build/blinky.json --write build/blinky_pnr.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=fpga/tangnano20k.cst --freq 27
-	gowin_pack -c -d GW2A-18C -o build/blinky.fs build/blinky_pnr.json
+	yosys -q -p "read_verilog -sv $(RTL) fpga/$*_top.sv; synth_gowin -nowidelut -top $*_top -family gw2a -json build/$*.json"
+	nextpnr-himbaechel --json build/$*.json --write build/$*_pnr.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=fpga/$*_top.cst --freq 27
+	gowin_pack -c -d GW2A-18C -o build/$*.fs build/$*_pnr.json
 
-sky130: $(LIB)
-	yosys -p "read_verilog -sv rtl/bedrock_counter.sv; synth -flatten -top bedrock_counter; dfflibmap -liberty $(LIB); abc -liberty $(LIB); stat -liberty $(LIB)"
+# Load one onto the board, for example `make load-blinky`.
+load-%:
+	openFPGALoader -b tangnano20k build/$*.fs
+
+# Regenerate the tables in docs/ and README.md.
+tables: bugs results
+bugs:
+	python3 scripts/mutate.py
+results: sim formal $(LIB)
+	python3 scripts/synth_table.py
 
 $(LIB):
 	mkdir -p $(@D)
 	curl -fsSL -o $@.tmp "$(LIB_URL)"
 	echo "$(LIB_SHA256)  $@.tmp" | sha256sum -c -
 	mv $@.tmp $@
-
-load:
-	openFPGALoader -b tangnano20k build/blinky.fs
 
 # Under formal/, deletes only what sby made: work directories (recognised by
 # their logfile.txt), status databases, and directories left empty.
