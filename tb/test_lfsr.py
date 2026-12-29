@@ -4,6 +4,7 @@ from cocotb.triggers import FallingEdge
 
 from common.build import record_checks, run
 from common.stream import reset, start_clock
+from common.wave import Wave
 
 # Maximal-length taps from the standard tables, counted from 1.
 TAPS = {8: (8, 6, 5, 4), 16: (16, 15, 13, 4)}
@@ -44,6 +45,22 @@ async def enable(dut):
     for _ in range(5):
         await FallingEdge(dut.clk)
         assert dut.state.value.to_unsigned() == before
+
+
+@cocotb.test()
+async def diagram(dut):
+    """The first states from the seed, with one cycle disabled."""
+    start_clock(dut.clk)
+    dut.en.value = 0
+    await reset(dut.clk, dut.rst_n)
+    wave = Wave(dut.clk, [("en", dut.en), ("state", dut.state)])
+    task = cocotb.start_soon(wave.run())
+    for en in (0, 1, 1, 1, 0, 1, 1, 1):
+        dut.en.value = en
+        await FallingEdge(dut.clk)
+    task.cancel()
+    if len(dut.state) == 8:
+        wave.save("lfsr")
 
 
 @pytest.mark.parametrize("width", TAPS)

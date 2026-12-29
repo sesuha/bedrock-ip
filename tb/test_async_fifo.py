@@ -5,6 +5,7 @@ from cocotb.triggers import FallingEdge, ReadOnly, Timer
 
 from common.build import record_checks, run
 from common.stream import ValidReadySource, cross_and_check, reset, start_clock
+from common.wave import Wave
 
 WIDTH, DEPTH = 8, 16
 TRANSFERS = 2_000
@@ -45,6 +46,31 @@ async def read_clock_stops(dut):
         if dut.m_valid.value:
             got.append(dut.m_data.value.to_unsigned())
     assert got == items
+
+
+@cocotb.test()
+async def diagram(dut):
+    """Three items crossing, with equal clocks."""
+    start_clock(dut.wclk)
+    start_clock(dut.rclk)
+    dut.s_valid.value = 0
+    dut.m_ready.value = 0
+    dst = cocotb.start_soon(reset(dut.rclk, dut.rrst_n))
+    await reset(dut.wclk, dut.wrst_n)
+    await dst
+    await FallingEdge(dut.wclk)
+    wave = Wave(dut.wclk, [
+        ("s_valid", dut.s_valid), ("s_data", dut.s_data, dut.s_valid), ("w_level", dut.w_level),
+        ("m_valid", dut.m_valid), ("m_ready", dut.m_ready), ("m_data", dut.m_data, dut.m_valid),
+        ("r_level", dut.r_level)])
+    task = cocotb.start_soon(wave.run())
+    for cycle in range(13):
+        dut.s_valid.value = int(1 <= cycle <= 3)
+        dut.s_data.value = 0xA0 + cycle - 1 if cycle else 0
+        dut.m_ready.value = int(cycle >= 6)
+        await FallingEdge(dut.wclk)
+    task.cancel()
+    wave.save("async_fifo")
 
 
 def test_async_fifo():

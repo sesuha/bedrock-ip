@@ -8,6 +8,7 @@ from cocotb.triggers import FallingEdge
 
 from common.build import record_checks, run
 from common.stream import reset, start_clock
+from common.wave import Wave
 
 # The references are Python's own C implementations, not a second CRC written
 # for this test: that one could share a misunderstanding with the RTL.
@@ -68,6 +69,19 @@ async def random_messages(dut):
         assert got == want, f"{message.hex()}: got {got:#x}, expected {want:#x}"
         total += 1
     record_checks("crc", f"{len(dut.data)}_{width}", total)
+
+
+@cocotb.test()
+async def diagram(dut):
+    """The first bytes of 123456789."""
+    await start(dut)
+    wave = Wave(dut.clk, [("clear", dut.clear), ("en", dut.en), ("data", dut.data, dut.en), ("crc", dut.crc)])
+    task = cocotb.start_soon(wave.run())
+    await crc_of(dut, b"1234")
+    await FallingEdge(dut.clk)
+    task.cancel()
+    if len(dut.data) == 8 and len(dut.crc) == 32:
+        wave.save("crc")
 
 
 @pytest.mark.parametrize("block", ["bedrock_crc", "bedrock_crc_serial"])

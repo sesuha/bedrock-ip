@@ -1,0 +1,21 @@
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 60
+cover: mode cover
+cover: depth 60
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -define PROVE_SPI_MASTER
+read -formal bedrock_spi_master.sv
+chparam -set CLKS_PER_HALF 1 bedrock_spi_master
+prep -top bedrock_spi_master
+
+[files]
+../rtl/bedrock_spi_master.sv

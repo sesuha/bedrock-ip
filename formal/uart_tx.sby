@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 50
+
+[engines]
+smtbmc z3
+
+[script]
+read -define PROVE_UART_TX
+read -formal bedrock_uart_tx.sv
+chparam -set CLKS_PER_BIT 4 bedrock_uart_tx
+prep -top bedrock_uart_tx
+
+[files]
+../rtl/bedrock_uart_tx.sv
