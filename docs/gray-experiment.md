@@ -44,8 +44,9 @@ Regenerate with `make experiment`.
 
 ## Why the flags survive
 
-The first row pair is the surprise. Even with the worst mixture of bits, a FIFO
-with binary pointers never overflows or underflows in this model.
+The first row pair is the surprise. Even with the worst mixture of bits, the
+solver finds no way to overflow or underflow a FIFO with binary pointers within
+20 steps. That is a bounded search, not a proof, but there is a reason for it.
 
 Take the reader. It asks one question of the pointer it receives: is it *equal* to
 mine? Suppose the write pointer goes from 3 to 4 while the reader, at 3, samples

@@ -8,7 +8,7 @@ From one file it writes:
   docs/<name>-regs.md           register table
 
 The core knows nothing about buses: bedrock_apb_slave and bedrock_axil_slave
-are two hand-written front ends for the same port.
+are two front ends for the same port, and they are not generated.
 
 Usage: regen.py [--check] [map.yaml]
   --check   write nothing; fail if a generated file is missing or stale

@@ -3,8 +3,8 @@
 
 Each page is put together from the things that can't go out of date without a
 check failing: the comment and ports in the RTL, the docstrings of the tests, and
-timing diagrams captured by the simulation. Only `proven` and `limits` are
-written by hand, in library.yaml.
+timing diagrams captured by the simulation. Only `proven`, `limits` and the
+captions are plain text, kept in library.yaml.
 
 Usage: block_docs.py     (run `make sim` first, for the diagrams)
 """

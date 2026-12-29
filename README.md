@@ -2,9 +2,9 @@
 
 [![ci](https://github.com/sesuha/bedrock-ip/actions/workflows/ci.yml/badge.svg)](https://github.com/sesuha/bedrock-ip/actions/workflows/ci.yml)
 
-Small SystemVerilog building blocks for FPGA and ASIC designs. Each one is
-simulated with cocotb, formally verified with SymbiYosys, and tested against bugs
-planted in it on purpose.
+Small SystemVerilog building blocks for FPGA and ASIC designs. All of them are
+formally verified with SymbiYosys. Most are also simulated with cocotb and tested
+against bugs planted in them on purpose.
 
 ## Results
 
@@ -132,6 +132,7 @@ yet.**
 
 ## More
 
+- I²C is planned for v0.2.0.
 - [Would binary pointers really break an async FIFO?](docs/gray-experiment.md)
   An experiment with a model checker.
 - [Adding a block](docs/adding-a-block.md): conventions, and what the scripts expect.

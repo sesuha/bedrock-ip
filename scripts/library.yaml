@@ -274,10 +274,11 @@ demo_regs:
   bugs:
     REGS_CLEAR_WINS: Clearing a `w1c` bit beats an event in the same cycle (event lost)
   proven:
+    - "One register of each kind is checked: SCRATCH (`rw`), STATUS (`ro`) and the `done` bit of IRQ (`w1c`)."
     - "`rw`: any byte of the register follows the last write to it."
     - "`ro`: software reads what hardware drives in that cycle."
     - "`w1c`: an event is never lost, a clear works, and nothing else changes the bit."
-    - A write changes only the register it names, and the error outputs are right for every address.
+    - LED changes only when a write names it, and the error outputs are right for every address.
   limits:
     - Proven for this register map. The generator emits the same code for others, and `tb/test_regen.py` lints some.
     - "[The register map](../demo-regs.md)"
@@ -316,7 +317,7 @@ axil_slave:
   proven:
     - The n-th write uses the n-th address with the n-th data and strobes, whichever arrived first. The same goes for reads.
     - Every response has a cause, comes in order, carries what the register core said, and holds still while stalled.
-    - No input reaches an output through logic alone (`make lint-paths` checks this on the netlist).
+    - No AXI input reaches an AXI output through logic alone. `make lint-paths` checks this on the netlist of `bedrock_axil_demo`, which is this block with its registers attached.
     - It also satisfies ZipCPU's independent [AXI4-Lite properties](https://github.com/ZipCPU/wb2axip) (bounded), which the Makefile downloads.
   limits:
     - "`AWPROT` and `ARPROT` are ignored."
@@ -332,7 +333,7 @@ uart_axil_bridge:
   proven:
     - What goes on the bus is exactly what the host sent.
     - Requests hold still until they are accepted.
-    - It never stays inside a half-received command for longer than the timeout.
+    - It never waits longer than the timeout for the next byte of a command.
   limits:
     - One command at a time.
     - No checksum. A corrupted byte with a valid stop bit is taken at face value.
