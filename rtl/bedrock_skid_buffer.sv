@@ -16,6 +16,9 @@ module bedrock_skid_buffer #(
     output logic             m_valid,
     input  logic             m_ready,
     output logic [WIDTH-1:0] m_data
+`ifdef FORMAL
+    , output logic [WIDTH-1:0] f_spare
+`endif
 );
     logic [WIDTH-1:0] spare;
 
@@ -44,6 +47,8 @@ module bedrock_skid_buffer #(
     end
 
 `ifdef FORMAL
+    assign f_spare = spare;
+
     logic f_past_valid = 1'b0;
     always_ff @(posedge clk) f_past_valid <= 1'b1;
 

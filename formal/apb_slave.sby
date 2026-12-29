@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 6
+cover: mode cover
+cover: depth 15
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal bedrock_apb_slave.sv
+read -formal apb_props.sv
+prep -top apb_props
+
+[files]
+../rtl/bedrock_apb_slave.sv
+apb_props.sv

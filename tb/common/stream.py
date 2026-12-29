@@ -26,6 +26,21 @@ async def reset(clk, rst_n, cycles=2):
     rst_n.value = 1
 
 
+def _drive(handle, item):
+    """One signal, or a list of signals that travel together."""
+    if isinstance(handle, (list, tuple)):
+        for h, value in zip(handle, item, strict=True):
+            h.value = value
+    else:
+        handle.value = item
+
+
+def _sample(handle):
+    if isinstance(handle, (list, tuple)):
+        return tuple(h.value.to_unsigned() for h in handle)
+    return handle.value.to_unsigned()
+
+
 class ValidReadySource:
     """Sends queued items. Never waits for ready before raising valid."""
 
@@ -34,7 +49,7 @@ class ValidReadySource:
         self.stall = stall  # chance of idling for a cycle before each item
         self.queue = deque()
         valid.value = 0
-        data.value = 0
+        _drive(data, [0] * len(data) if isinstance(data, (list, tuple)) else 0)
 
     def send(self, items):
         self.queue.extend(items)
@@ -47,7 +62,7 @@ class ValidReadySource:
                 await FallingEdge(self.clk)
                 continue
             self.valid.value = 1
-            self.data.value = self.queue[0]
+            _drive(self.data, self.queue[0])
             while True:
                 await ReadOnly()
                 accepted = bool(self.ready.value)
@@ -75,10 +90,10 @@ class ValidReadySink:
             self.ready.value = int(ready)
             await ReadOnly()
             valid = bool(self.valid.value)
-            data = self.data.value.to_unsigned() if valid else None
+            data = _sample(self.data) if valid else None
             if stalled is not None:
                 assert valid, "valid dropped before the transfer"
-                assert data == stalled, f"data changed while stalled: {stalled:#x} -> {data:#x}"
+                assert data == stalled, f"data changed while stalled: {stalled} -> {data}"
             if valid and ready:
                 self.received.append(data)
             elif ready:
@@ -98,9 +113,9 @@ class Scoreboard:
     def check(self, received):
         while received:
             got = received.popleft()
-            assert self.expected, f"extra item {got:#x} after all {self.total} expected"
+            assert self.expected, f"extra item {got} after all {self.total} expected"
             want = self.expected.popleft()
-            assert got == want, f"item {self.checked}: got {got:#x}, expected {want:#x}"
+            assert got == want, f"item {self.checked}: got {got}, expected {want}"
             self.checked += 1
 
     async def drain(self, clk, sink, timeout_cycles):

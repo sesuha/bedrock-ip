@@ -26,16 +26,27 @@ LIB_COMMIT := b5dceb3c08fd30c9a1c5c0587bc6a57e0392080a
 LIB_SHA256 := ec0e1067a35c8bf20b11e58d1e8ac53326067e4dac84a125cc1b917a3518d0d9
 LIB_URL    := https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/$(LIB_COMMIT)/flow/platforms/sky130hd/lib/$(notdir $(LIB))
 
-.PHONY: all lint lint-paths sim formal fpga bugs results tables clean \
+# AXI-Lite properties by Dan Gisselquist (ZipCPU), Apache-2.0, fetched the same way.
+FAXIL        := third_party/faxil_slave.v
+FAXIL_SHA256 := b2b4b2a16e044e6224a17bd083b7b4ad6b6b2a67d887507b39845188fdbdc9a0
+FAXIL_URL    := https://raw.githubusercontent.com/ZipCPU/wb2axip/51d9353818c20bd03daa9b4ecc281aea1a36ec3a/bench/formal/faxil_slave.v
+
+.PHONY: all lint lint-paths lint-regen regen sim formal fpga bugs results tables docs experiment clean \
         $(LINT_JOBS) $(SIM_JOBS) $(FORMAL_JOBS) $(FPGA_JOBS)
 all: lint sim formal
 
-lint: $(LINT_JOBS) lint-paths
+lint: $(LINT_JOBS) lint-paths lint-regen
 $(LINT_JOBS): lint-%:
 	verilator --lint-only --quiet -Wall -sv -y rtl $(wildcard rtl/$*.sv fpga/$*.sv)
 
 lint-paths:
 	python3 scripts/comb_paths.py
+
+# Register files are generated from regen/example.yaml and checked in.
+regen:
+	python3 regen/regen.py
+lint-regen:
+	python3 regen/regen.py --check
 
 sim: $(SIM_JOBS)
 $(SIM_JOBS): sim-%:
@@ -44,6 +55,7 @@ $(SIM_JOBS): sim-%:
 formal: $(FORMAL_JOBS)
 $(FORMAL_JOBS): formal-%:
 	cd formal && sby -f $*.sby
+formal-axil_faxil: $(FAXIL)
 
 # Bitstreams for the Tang Nano 20K: build/<name>.fs
 fpga: $(FPGA_JOBS)
@@ -58,16 +70,29 @@ load-%:
 	openFPGALoader -b tangnano20k build/$*.fs
 
 # Regenerate the tables in docs/ and README.md.
-tables: bugs results
-bugs:
+# One after the other, because both write to README.md.
+tables:
+	$(MAKE) results
+	$(MAKE) bugs
+bugs: $(FAXIL)
 	python3 scripts/mutate.py
 results: sim formal $(LIB)
 	python3 scripts/synth_table.py
+experiment:
+	python3 scripts/gray_experiment.py
 
-$(LIB):
+# One page per block in docs/blocks/. The timing diagrams come from the simulation.
+docs: sim
+	python3 scripts/block_docs.py
+
+$(LIB):   URL = $(LIB_URL)
+$(LIB):   SHA256 = $(LIB_SHA256)
+$(FAXIL): URL = $(FAXIL_URL)
+$(FAXIL): SHA256 = $(FAXIL_SHA256)
+$(LIB) $(FAXIL):
 	mkdir -p $(@D)
-	curl -fsSL -o $@.tmp "$(LIB_URL)"
-	echo "$(LIB_SHA256)  $@.tmp" | sha256sum -c -
+	curl -fsSL -o $@.tmp "$(URL)"
+	echo "$(SHA256)  $@.tmp" | sha256sum -c -
 	mv $@.tmp $@
 
 # Under formal/, deletes only what sby made: work directories (recognised by

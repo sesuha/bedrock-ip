@@ -1,0 +1,36 @@
+# Register map for the demo. Run `make regen` after changing it.
+#
+# access: rw   software reads and writes
+#         ro   hardware drives it, software reads it
+#         w1c  hardware sets a bit, software clears it by writing 1
+name: demo
+address_bits: 8
+registers:
+  - name: CTRL
+    offset: 0x00
+    access: rw
+    reset: 0x0
+    description: Control
+    fields: {enable: "0", mode: "2:1"}
+  - name: STATUS
+    offset: 0x04
+    access: ro
+    description: Live status
+    fields: {busy: "0"}
+  - name: IRQ
+    offset: 0x08
+    access: w1c
+    description: Events since they were last cleared
+    fields: {done: "0", error: "1"}
+  - name: LED
+    offset: 0x0C
+    access: rw
+    reset: 0x01
+    description: One bit per LED, 1 is on
+    fields: {value: "5:0"}
+  - name: SCRATCH
+    offset: 0x10
+    access: rw
+    reset: 0x0
+    description: Does nothing; for testing the bus
+    fields: {value: "31:0"}
