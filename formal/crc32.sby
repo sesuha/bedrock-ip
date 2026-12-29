@@ -1,0 +1,23 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 20
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal bedrock_crc_serial.sv
+read -formal bedrock_crc.sv
+read -formal crc_equiv.sv
+prep -top crc_equiv
+
+[files]
+../rtl/bedrock_crc_serial.sv
+../rtl/bedrock_crc.sv
+crc_equiv.sv
