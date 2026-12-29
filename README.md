@@ -112,8 +112,9 @@ pip install pyserial
 python fpga/host/regs_demo.py COM5      # or /dev/ttyUSB1
 ```
 
-`fpga/echo_top.sv` with `fpga/host/echo_test.py` is a simpler first test. The
-simulation runs both tops with the same Python protocol code.
+`fpga/echo_top.sv` with `fpga/host/echo_test.py` is a simpler first test. Both tops
+are simulated from pin to pin, and `regs_top` with the same Python protocol code
+that talks to the board.
 **They build, meet timing and pass in simulation, but haven't been run on a board
 yet.**
 
