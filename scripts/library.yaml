@@ -1,14 +1,18 @@
-# One entry per block, read by mutate.py and synth_table.py.
+# One entry per block, read by the scripts next to this file.
 #
 #   module   RTL module name
 #   params   parameters used for the synthesis numbers
 #   show     how to print a parameter in the results table, if not as it is
 #   clocks   clock -> ports in that domain (only for dual-clock blocks)
-#   registered  true if no input may reach an output without a flip-flop
+#   registered  true if no input may reach an output without a flip-flop, or the
+#            module to check when only a wrapper can promise it
 #   tests    tb/test_<name>.py files
 #   formal   formal/<name>.sby files
 #   bugs     macro -> what it breaks. `BUG_<macro>` must appear in the RTL
 #   escapes  for bugs nothing here catches: what would
+#   waves    timing diagrams for the block's page: build/waves/<name>.txt -> caption
+#   proven   what the proofs guarantee, in words
+#   limits   what to know before using it
 
 sync_fifo:
   module: bedrock_sync_fifo
@@ -19,6 +23,14 @@ sync_fifo:
     FIFO_FULL_LATE: Full flag one entry late
     FIFO_VALID_STUCK: "`m_valid` stuck at 1"
     FIFO_LOST_POP: Simultaneous push and pop loses the pop
+  waves:
+    sync_fifo: Three items in, then out, with one stall. An item can be read the cycle after it is written.
+  proven:
+    - Every item comes out once, in the order it went in.
+    - "`level` is exactly the number of items stored, and never exceeds `DEPTH`."
+    - "`s_ready` is high exactly when there is room, `m_valid` exactly when there is something to read."
+  limits:
+    - The memory is read combinationally, so it maps to distributed RAM or flip-flops, not block RAM.
 
 skid_buffer:
   module: bedrock_skid_buffer
@@ -29,6 +41,15 @@ skid_buffer:
   bugs:
     SKID_DROP: Late item never goes to the spare (item lost)
     SKID_REPEAT: Spare never marked empty again (item repeats)
+  waves:
+    skid_buffer: "`m_ready` drops for one cycle. `s_ready` follows a cycle later, and A2 waits in the spare register."
+  proven:
+    - Every item comes out once, in order.
+    - While `m_valid` is high and `m_ready` low, `m_valid` and `m_data` don't change.
+    - If `m_ready` stays high, so does `s_ready`, and an item moves every cycle.
+    - No input reaches an output through logic alone (`make lint-paths` checks this on the netlist).
+  limits:
+    - Adds one cycle of latency.
 
 rr_arbiter:
   module: bedrock_rr_arbiter
@@ -38,6 +59,15 @@ rr_arbiter:
   bugs:
     ARB_FIXED_PRIORITY: Mask never updates (starvation)
     ARB_IGNORES_ACK: Priority moves on without `ack`
+  waves:
+    rr_arbiter: "`ack` is low in cycle 1, so requester 1 keeps the grant. (`mask` is internal; values are hexadecimal.)"
+  proven:
+    - At most one grant, only to a requester, and always one if anybody asks.
+    - Priority doesn't move unless `ack` is high.
+    - A requester that keeps asking waits for at most `N`-1 others to be served.
+  limits:
+    - "`gnt` depends on `req` through logic. Register it if timing is tight."
+    - The fairness bound only covers a request that is held until it is granted.
 
 lfsr:
   module: bedrock_lfsr
@@ -46,6 +76,14 @@ lfsr:
   formal: [lfsr]
   bugs:
     LFSR_WRONG_TAP: One tap too many
+  waves:
+    lfsr: The first states from the seed, with one cycle disabled.
+  proven:
+    - The state is never zero, which would stop the sequence for good.
+    - Reset loads `SEED`.
+  limits:
+    - The full period depends on the taps. It is checked for 8 bits (8, 6, 5, 4) and 16 bits (16, 15, 13, 4).
+    - Not for cryptography. A few output bits give away the whole sequence.
 
 crc_serial:
   module: bedrock_crc_serial
@@ -53,6 +91,10 @@ crc_serial:
   params: {WIDTH: 32}
   tests: [crc]
   formal: [crc32, crc16]
+  proven:
+    - Agrees with `bedrock_crc` after every byte of any message, for CRC-32 and CRC-16/CCITT-FALSE.
+  limits:
+    - Whether the result is the right CRC is a question about the standard, so simulation answers it by comparing with Python's `zlib` and `binascii`.
 
 crc:
   module: bedrock_crc
@@ -62,24 +104,46 @@ crc:
   formal: [crc32, crc16]
   bugs:
     CRC_BIT_ORDER: Bits of each byte taken in the wrong order
+  waves:
+    crc: "The first bytes of `123456789`. The result of each byte appears a cycle later."
+  proven:
+    - Agrees with `bedrock_crc_serial` after every byte of any message, for CRC-32 and CRC-16/CCITT-FALSE.
+  limits:
+    - Whether the result is the right CRC is a question about the standard, so simulation answers it by comparing with Python's `zlib` and `binascii`.
+    - Whole bytes only.
 
 sync_2ff:
   module: bedrock_sync_2ff
   params: {WIDTH: 1}
   tests: []
   formal: [sync_2ff]
+  proven:
+    - "`q` is `d` from two clocks earlier."
+    - Reset sets `q` to `RESET_VALUE` at once, without waiting for a clock.
+  limits:
+    - Neither simulation nor formal models metastability. What makes this block work is the time it allows for settling, which no check here can see.
+    - Two flip-flops make failures very rare, not impossible.
 
 bin2gray:
   module: bedrock_bin2gray
   params: {WIDTH: 5}
   tests: []
   formal: [gray]
+  proven:
+    - "`bedrock_gray2bin` undoes it, for every value."
+    - Consecutive values differ in exactly one bit, including at the wrap from the last value to zero.
+  limits:
+    - Purely combinational. Register the result before it crosses clock domains.
 
 gray2bin:
   module: bedrock_gray2bin
   params: {WIDTH: 5}
   tests: []
   formal: [gray]
+  proven:
+    - "`bedrock_bin2gray` undoes it, for every value."
+  limits:
+    - Purely combinational, and the lowest bit depends on every bit above it.
 
 pulse_sync:
   module: bedrock_pulse_sync
@@ -88,6 +152,12 @@ pulse_sync:
   formal: [pulse_sync]
   bugs:
     PULSE_ONE_EDGE: Only rising edges of the toggle count (every second pulse lost)
+  waves:
+    pulse_sync: One pulse crossing. Both clocks are the same here, to keep the picture simple. (`toggle`, `synced` and `last` are internal.)
+  proven:
+    - With legal spacing, every source pulse gives exactly one destination pulse, for every clock ratio and phase.
+  limits:
+    - Pulses that come too close together are lost, and nothing reports it.
 
 handshake_sync:
   module: bedrock_handshake_sync
@@ -99,6 +169,14 @@ handshake_sync:
   formal: [handshake_sync]
   bugs:
     HANDSHAKE_NO_WAIT: Sender doesn't wait for the acknowledge
+  waves:
+    handshake_sync: One value crossing. Both clocks are the same here, to keep the picture simple. (`req` and `ack` are internal.)
+  proven:
+    - Every value arrives once and in order, for every clock ratio and phase.
+    - "`m_data` doesn't change while `m_valid` is high."
+  limits:
+    - Slow by design. Use the async FIFO for a stream.
+    - Reset both sides together.
 
 async_fifo:
   module: bedrock_async_fifo
@@ -119,3 +197,142 @@ async_fifo:
       can glitch while they settle, and the other clock can sample the glitch. A
       structural CDC check catches it, by tracing each synchronizer's input back
       and insisting on a flip-flop with no logic in between.
+  waves:
+    async_fifo: Three items crossing, sampled on `wclk`. Both clocks are the same here, to keep the picture simple. `r_level` lags on the way up and `w_level` on the way down.
+  proven:
+    - Every item comes out once and in order, for every clock ratio and phase.
+    - It never overflows and never hands out an item that isn't there.
+    - "`w_level` is never less than what is stored, and `r_level` never more."
+    - The pointers that cross change at most one bit at a time.
+  limits:
+    - Reset both sides together.
+    - The constraints a real design needs (bounded skew between pointer bits) aren't written here, because nextpnr has no way to express them.
+    - "[Would binary pointers really break it?](../gray-experiment.md)"
+
+uart_tx:
+  module: bedrock_uart_tx
+  params: {CLKS_PER_BIT: 234}
+  tests: [uart_tx]
+  formal: [uart_tx, uart_loop]
+  bugs:
+    UART_TX_MSB_FIRST: Sends the most significant bit first
+  waves:
+    uart_tx: The byte 0x35, sampled once per bit. The start bit is 0, then 1, 0, 1, 0, 1, 1, 0, 0, then the stop bit.
+  proven:
+    - The line carries exactly the start bit, eight data bits and stop bit of the byte accepted, each for `CLKS_PER_BIT` clocks.
+    - The line is high whenever nothing is being sent.
+    - Connected to `bedrock_uart_rx`, every byte arrives intact (bounded).
+  limits:
+    - 8N1 only, with a fixed rate.
+
+uart_rx:
+  module: bedrock_uart_rx
+  params: {CLKS_PER_BIT: 234}
+  tests: [uart_rx]
+  formal: [uart_rx, uart_loop]
+  bugs:
+    UART_RX_EDGE_SAMPLE: Samples at the bit edge instead of the middle
+    UART_RX_NO_SYNC: Input synchronizer removed
+  escapes:
+    UART_RX_NO_SYNC: >-
+      Simulated flip-flops are never metastable, so removing the synchronizer
+      only makes the receiver two cycles quicker. On a board it would fail now
+      and then, for no visible reason. A structural CDC check catches it, by
+      insisting that every input declared asynchronous goes into a synchronizer.
+  proven:
+    - Every bit is sampled in its middle, counted from the start edge as the receiver sees it.
+    - "`rx_valid` is a one-cycle strobe, and `rx_frame_err` only comes with it."
+    - Connected to `bedrock_uart_tx`, every byte arrives intact (bounded).
+  limits:
+    - 8N1 only, with a fixed rate and one sample per bit. There is no majority vote, so noise in the middle of a bit gets through.
+    - Removing the input synchronizer gets past every check here. See [bug injection](../bug-injection.md).
+
+spi_master:
+  module: bedrock_spi_master
+  params: {CLKS_PER_HALF: 4}
+  tests: [spi_master]
+  formal: [spi_master]
+  bugs:
+    SPI_CPHA_IGNORED: "`cpha` ignored (modes 1 and 3 broken)"
+  waves:
+    spi_mode0: "Mode 0 with `CLKS_PER_HALF` = 1, sending 0xA6. The first bit goes out as `cs_n` falls, and rising edges sample."
+    spi_mode1: Mode 1 and the same byte. Data changes on rising edges and is sampled on falling ones.
+  proven:
+    - In every mode, a slave that samples on the correct edge receives exactly the word that was accepted.
+    - Every word takes exactly 16 SCK edges.
+    - MOSI never changes on the edge that samples it.
+    - SCK rests at `cpol` while `cs_n` is high.
+  limits:
+    - The proof is bounded. It covers any sequence of words and modes that fits in that many clocks.
+    - One chip select, 8-bit words.
+    - The slave has half an SCK period, minus the round trip through the pins, to answer.
+
+demo_regs:
+  module: bedrock_demo_regs
+  tests: [axil_demo, apb_demo]
+  formal: [demo_regs]
+  bugs:
+    REGS_CLEAR_WINS: Clearing a `w1c` bit beats an event in the same cycle (event lost)
+  proven:
+    - "`rw`: any byte of the register follows the last write to it."
+    - "`ro`: software reads what hardware drives in that cycle."
+    - "`w1c`: an event is never lost, a clear works, and nothing else changes the bit."
+    - A write changes only the register it names, and the error outputs are right for every address.
+  limits:
+    - Proven for this register map. The generator emits the same code for others, and `tb/test_regen.py` lints some.
+    - "[The register map](../demo-regs.md)"
+
+apb_slave:
+  module: bedrock_apb_slave
+  params: {ADDR_W: 8}
+  registered: bedrock_apb_demo
+  tests: [apb_demo]
+  formal: [apb_slave]
+  bugs:
+    APB_WRITES_TWICE: Write strobe also active in the setup phase
+  waves:
+    apb: A write to LED and a read of it. Two cycles each.
+  proven:
+    - After any sequence of legal transfers, a read returns the last value written, byte by byte.
+    - Each write reaches the register core exactly once.
+    - "`pslverr` is right for every address."
+  limits:
+    - No wait states, so the register core must answer within a cycle.
+    - APB4 without `PPROT`.
+
+axil_slave:
+  module: bedrock_axil_slave
+  params: {ADDR_W: 8}
+  registered: bedrock_axil_demo
+  tests: [axil_demo]
+  formal: [axil_slave, axil_faxil]
+  bugs:
+    AXIL_BVALID_DROPS: "`BVALID` drops before `BREADY`"
+    AXIL_WSTRB_IGNORED: "`WSTRB` ignored"
+    AXIL_RDATA_MOVES: "`RDATA` changes while stalled"
+    AXIL_COMB_READY: "`AWREADY` and `WREADY` depend on `VALID` through logic alone"
+  waves:
+    axil_write: The data arrives three cycles before the address. Nothing happens until both are there.
+  proven:
+    - The n-th write uses the n-th address with the n-th data and strobes, whichever arrived first. The same goes for reads.
+    - Every response has a cause, comes in order, carries what the register core said, and holds still while stalled.
+    - No input reaches an output through logic alone (`make lint-paths` checks this on the netlist).
+    - It also satisfies ZipCPU's independent [AXI4-Lite properties](https://github.com/ZipCPU/wb2axip) (bounded), which the Makefile downloads.
+  limits:
+    - "`AWPROT` and `ARPROT` are ignored."
+    - The register core must answer within a cycle.
+
+uart_axil_bridge:
+  module: bedrock_uart_axil_bridge
+  params: {TIMEOUT_CLKS: 2700000}
+  tests: [regs_top]
+  formal: [uart_axil_bridge]
+  bugs:
+    BRIDGE_NO_TIMEOUT: No timeout (one lost byte and the link is out of step for good)
+  proven:
+    - What goes on the bus is exactly what the host sent.
+    - Requests hold still until they are accepted.
+    - It never stays inside a half-received command for longer than the timeout.
+  limits:
+    - One command at a time.
+    - No checksum. A corrupted byte with a valid stop bit is taken at face value.

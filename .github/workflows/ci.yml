@@ -3,6 +3,14 @@ on: [push, pull_request]
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first is the everyday check. The second plants every known bug and
+        # fails if one is no longer caught. Both fail if a generated page is stale.
+        run:
+          - make lint sim formal fpga docs && git diff --exit-code docs
+          - make bugs && git diff --exit-code docs README.md
     steps:
       - uses: actions/checkout@v5
       - uses: YosysHQ/setup-oss-cad-suite@v4
@@ -12,4 +20,4 @@ jobs:
       - run: |
           python3 -m venv .venv && . .venv/bin/activate
           pip install -r requirements.txt
-          make lint sim formal
+          ${{ matrix.run }}

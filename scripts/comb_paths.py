@@ -58,13 +58,20 @@ def comb_paths(module, bug=None):
     return found
 
 
+def target(entry):
+    """The module whose outputs must all be registered, or None."""
+    promise = entry.get("registered")
+    return entry["module"] if promise is True else promise
+
+
 def main():
     lib = library()
-    names = sys.argv[1:] or [n for n, entry in lib.items() if entry.get("registered")]
+    names = sys.argv[1:] or [n for n, entry in lib.items() if target(entry)]
     bad = 0
     for name in names:
-        for path in comb_paths(lib[name]["module"]):
-            print(f"{lib[name]['module']}: combinational path {path}")
+        module = target(lib[name]) or lib[name]["module"]
+        for path in comb_paths(module):
+            print(f"{module}: combinational path {path}")
             bad += 1
     print(f"checked {len(names)} blocks for combinational input-to-output paths: {bad} found")
     sys.exit(bad > 0)
