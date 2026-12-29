@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 15
+cover: mode cover
+cover: depth 25
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -define PROVE_UART_AXIL_BRIDGE
+read -formal bedrock_uart_axil_bridge.sv
+chparam -set TIMEOUT_CLKS 6 bedrock_uart_axil_bridge
+prep -top bedrock_uart_axil_bridge
+
+[files]
+../rtl/bedrock_uart_axil_bridge.sv
